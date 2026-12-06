@@ -7,6 +7,8 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report this. A clear report gets fixed faster.
+
+        Security or privacy issue? Please don't post it here: email support@boundless.moe instead.
   - type: dropdown
     id: platform
     attributes:
@@ -16,21 +18,22 @@ body:
         - iPad
         - Android
         - Mac
+        - Windows
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: App version
-      description: Settings, then scroll to the bottom.
-      placeholder: 3.0.0 (120)
+      description: At the bottom of the More page.
+      placeholder: 4.0.1 (294)
     validations:
       required: true
   - type: input
     id: device
     attributes:
       label: Device and OS version
-      placeholder: Pixel 8, Android 16
+      placeholder: iPhone 17 Pro, iOS 26.1 / Pixel 8, Android 16 / Windows 11
     validations:
       required: true
   - type: textarea
@@ -59,7 +62,7 @@ body:
     id: logs
     attributes:
       label: Screenshots or error log
-      description: Settings > Error Log lets you copy recent errors. Drag screenshots or recordings in here.
+      description: More > Error Log lets you copy recent errors. Drag screenshots or recordings in here.
   - type: checkboxes
     id: checks
     attributes:

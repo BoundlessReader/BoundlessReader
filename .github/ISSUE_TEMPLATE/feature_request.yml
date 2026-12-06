@@ -27,6 +27,7 @@ body:
         - iPad
         - Android
         - Mac
+        - Windows
   - type: checkboxes
     id: checks
     attributes:

@@ -1,0 +1,48 @@
+name: Source request
+description: Ask for a site to be added as a source.
+title: "[Source] "
+labels: ["source request", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reader ships with no sources. They come from the repository you add. Requests here help decide what gets built next.
+  - type: input
+    id: site
+    attributes:
+      label: Site
+      placeholder: https://example.com
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What it has
+      multiple: true
+      options:
+        - Manga
+        - Manhwa
+        - Manhua
+        - Comics
+        - Light novels
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: English
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this one?
+      description: Titles you can only find there, better quality, faster updates.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing source requests and gave a thumbs up if I found a match.
+          required: true

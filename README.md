@@ -103,18 +103,20 @@ Prefer not to wait? The APK in [the latest release](https://github.com/Boundless
 <a name="help"></a>
 <p><img src=".github/assets/readme/heading-help.svg" height="40" alt="Help and feedback"></p>
 
-- **Something broken?** [Open a bug report](https://github.com/BoundlessReader/BoundlessReader/issues/new?template=bug_report.yml). The error log in Settings helps a lot.
+- **Something broken?** [Open a bug report](https://github.com/BoundlessReader/BoundlessReader/issues/new?template=bug_report.yml). The Error Log on the More page helps a lot.
 - **Have an idea?** [Suggest a feature](https://github.com/BoundlessReader/BoundlessReader/issues/new?template=feature_request.yml).
+- **Missing a site?** [Request a source](https://github.com/BoundlessReader/BoundlessReader/issues/new?template=source_request.yml).
 - **Questions and chat:** [Discussions](https://github.com/BoundlessReader/BoundlessReader/discussions) or [Discord](https://discord.gg/BDbk4AYV72).
 - **Anything private:** support@boundless.moe.
 
 Please search existing issues first, and add a thumbs up to the one that matches yours rather than opening a new one.
 
-## About this repository
+<a name="about"></a>
+<p><img src=".github/assets/readme/heading-about.svg" height="40" alt="About this repository"></p>
 
 This repository hosts release builds, release notes and issue tracking. The source code is not public. Release builds are obfuscated.
 
-Security issues should be reported privately, see [SECURITY.md](SECURITY.md).
+Found a security or privacy issue? Please report it privately, as [SECURITY.md](SECURITY.md) explains.
 
 <div align="center">
 <sub><a href="https://boundless.moe/privacy">Privacy</a> · <a href="https://boundless.moe/terms">Terms</a> · © Boundless. All rights reserved.</sub>

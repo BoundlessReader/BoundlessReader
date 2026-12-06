@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and help
-    url: https://github.com/BoundlessReader/Boundless/discussions
+    url: https://github.com/BoundlessReader/BoundlessReader/discussions
     about: Ask how something works, or share tips with other readers.
+  - name: Docs
+    url: https://boundless.moe/docs
+    about: Guides for sources, tracking, backups and the reader.
   - name: Discord
     url: https://discord.gg/BDbk4AYV72
     about: Chat with the community and the developer.
