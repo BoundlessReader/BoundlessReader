@@ -40,7 +40,8 @@ On iPhone, iPad, Android, Mac and Windows.
   </tr>
 </table>
 
-## Download
+<a name="download"></a>
+<p><img src=".github/assets/readme/heading-download.svg" height="40" alt="Download"></p>
 
 | Platform | Get it |
 | --- | --- |
@@ -77,18 +78,30 @@ Reader on Google Play is a closed test for now. Google needs at least 12 testers
 
 Prefer not to wait? The APK in [the latest release](https://github.com/BoundlessReader/BoundlessReader/releases/latest) installs right away. On Android, stick to one channel: an APK from here can't update a Google Play install, or the other way round.
 
-## What's in it
+<a name="whats-in-it"></a>
+<p><img src=".github/assets/readme/heading-whats-in-it.svg" height="40" alt="What's in it"></p>
 
-- **Read your way.** Use the sources you add, or your own CBZ, CBR, EPUB and text files.
-- **Comics.** Paged, long strip or right to left, with a page curl if you miss paper.
-- **Novels.** Scroll or turn like a book, in whatever font and size suit your eyes at 2am.
-- **Offline.** Download chapters for the commute.
-- **Tracking.** Log what you read on AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka, Shikimori or Bangumi.
-- **Everywhere.** Your library and your place in every series follow you across phone, tablet, Mac and PC.
-- **Cloudflare.** Sites behind Cloudflare mostly just work, so you'll rarely see a "checking your browser" page.
-- **Privacy and control.** App Lock, incognito reading and parental controls are there when you want them.
+<table width="100%">
+  <tr>
+    <td width="50%"><img src=".github/assets/readme/feature-read-your-way.svg" width="100%" alt="Read your way"></td>
+    <td width="50%"><img src=".github/assets/readme/feature-comics.svg" width="100%" alt="Comics"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/readme/feature-novels.svg" width="100%" alt="Novels"></td>
+    <td width="50%"><img src=".github/assets/readme/feature-offline.svg" width="100%" alt="Offline"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/readme/feature-tracking.svg" width="100%" alt="Tracking"></td>
+    <td width="50%"><img src=".github/assets/readme/feature-everywhere.svg" width="100%" alt="Everywhere"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/readme/feature-cloudflare.svg" width="100%" alt="Cloudflare"></td>
+    <td width="50%"><img src=".github/assets/readme/feature-privacy.svg" width="100%" alt="Privacy"></td>
+  </tr>
+</table>
 
-## Help and feedback
+<a name="help"></a>
+<p><img src=".github/assets/readme/heading-help.svg" height="40" alt="Help and feedback"></p>
 
 - **Something broken?** [Open a bug report](https://github.com/BoundlessReader/BoundlessReader/issues/new?template=bug_report.yml). The error log in Settings helps a lot.
 - **Have an idea?** [Suggest a feature](https://github.com/BoundlessReader/BoundlessReader/issues/new?template=feature_request.yml).
