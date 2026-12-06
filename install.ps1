@@ -1,8 +1,8 @@
-# Boundless Windows installer and updater
+# Reader Windows installer and updater
 # Usage: irm https://raw.githubusercontent.com/BoundlessReader/BoundlessReader/main/install.ps1 | iex
 #
 # Finds the latest release on github.com/BoundlessReader/BoundlessReader, checks the download against the
-# SHA-256 the release publishes, closes Boundless, saves a copy of your library and settings, and
+# SHA-256 the release publishes, closes Reader, saves a copy of your library and settings, and
 # installs the MSI for your user (no administrator prompt). Every run writes a log you can attach
 # to a bug report; its path is printed at the end.
 #
@@ -19,7 +19,7 @@
   $ProgressPreference = 'SilentlyContinue'
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
-  $InstallerVersion = '2.0.0'
+  $InstallerVersion = '2.1.0'
   # The repo as GitHub names it now. It was BoundlessReader/Boundless until 2026-11-12: that name still answers, but the addresses
   # GitHub sends for the files carry the new one.
   $Repo = 'BoundlessReader/BoundlessReader'
@@ -98,12 +98,12 @@
     BL = Ch $(if ($rich) { 0x2570 } else { 0x2514 }); BR = Ch $(if ($rich) { 0x256F } else { 0x2518 })
     H = Ch 0x2500; V = Ch 0x2502
     Check = Ch $(if ($rich) { 0x2713 } else { 0x221A }); Cross = $(if ($rich) { Ch 0x2717 } else { 'x' })
+    Heavy = Ch 0x2501
     Pend = $(if ($rich) { Ch 0x25CB } else { '.' })
     Spin = $(if ($rich) { @((Ch 0x25D0), (Ch 0x25D3), (Ch 0x25D1), (Ch 0x25D2)) } else { @('|', '/', '-', '\') })
     Arrow = 'to'
   }
   $HB = @(' ', (Ch 0x2580), (Ch 0x2584), (Ch 0x2588))
-  $WaveH = @((Ch 0x2581), (Ch 0x2582), (Ch 0x2583), (Ch 0x2584), (Ch 0x2585), (Ch 0x2586), (Ch 0x2587), (Ch 0x2588))
   $Full = Ch 0x2588; $Track = Ch 0x2591
 
   function Fg([int]$r, [int]$g, [int]$b) { "$E[38;2;$r;$g;${b}m" }
@@ -121,32 +121,40 @@
     $out
   }
   $RS = "$E[0m"
-  $cDim = Fg 110 116 160; $cTxt = Fg 223 227 255; $cLav = Fg 167 159 255; $cCy = Fg 95 210 240
-  $cErr = Fg 255 120 130; $cOk = Fg 120 230 170; $pillBg = Bg 36 38 78; $pillFg = Fg 212 217 255
-  $selBg = Bg 70 60 190; $white = Fg 255 255 255; $bold = "$E[1m"
-  $AUR = 72; $WMN = 48
+  # Mint: bone, body, dim, gold, a grey for hairline rules, ink for text on gold
+  $cDim = Fg 141 138 130; $cTxt = Fg 236 231 219; $cBody = Fg 183 179 169; $cGold = Fg 217 178 90; $cGoldDim = Fg 140 114 58
+  $cRule = Fg 58 57 53; $cInk = Fg 11 11 12; $cErr = Fg 226 115 90; $cOk = $cGold
+  $selBg = Bg 217 178 90; $bold = "$E[1m"
   if ($S.Mode -eq 'ui') {
-    $gAur = New-Gradient @(@(59, 43, 214), @(106, 47, 217), @(124, 92, 255), @(95, 210, 240), @(28, 95, 214), @(59, 43, 214)) $AUR
-    $gWm = New-Gradient @(@(255, 255, 255), @(217, 220, 255), @(143, 134, 255), @(79, 199, 234)) $WMN
-    $gTag = New-Gradient @(@(167, 159, 255), @(95, 210, 240)) 25
-    $gBrd = New-Gradient @(@(59, 43, 214), @(124, 92, 255), @(95, 210, 240)) 72
+    $goldStops = @(@(243, 216, 145), @(217, 178, 90), @(168, 130, 58))
+    $gMk = New-Gradient $goldStops 8
+    $gWm = New-Gradient $goldStops 4
+    $gWc = New-Gradient $goldStops 6
   }
 
-  $MarkRows = @(
-    '000000022200000000000000002220000000', '000233333333322000000223333333332000',
-    '023331100011133320023331110001133320', '033300000000001333333100000000003330',
-    '033300000000002333333200000000003330', '013332200022233310013332220002233310',
-    '000133333333311000000113333333331000', '000000011100000000000000001110000000')
+  # The R mark: 16 x 16 pixels, drawn two pixel rows per text row with half blocks.
+  $MarkPx = @(
+    '############....', '##############..', '####......#####.', '####.......####.',
+    '####.......####.', '####......#####.', '##############..', '#############...',
+    '####.#####......', '####..#####.....', '####...#####....', '####....#####...',
+    '####.....#####..', '####......#####.', '####.......#####', '####........####')
+  $MarkRows = @()
   $Glyph = @{
-    B = '#####|#...#|#...#|####.|#...#|#...#|####.'; o = '.....|.....|.###.|#...#|#...#|#...#|.###.'
-    u = '.....|.....|#...#|#...#|#...#|#..##|.##.#'; n = '.....|.....|#.##.|##..#|#...#|#...#|#...#'
-    d = '....#|....#|.####|#...#|#...#|#...#|.####'; l = '##.|.#.|.#.|.#.|.#.|.#.|.##'
-    e = '.....|.....|.###.|#...#|#####|#....|.####'; s = '.....|.....|.####|#....|.###.|....#|####.'
+    R = '####.|#...#|#...#|####.|#.#..|#..#.|#...#'; E = '#####|#....|#....|####.|#....|#....|#####'
+    A = '.###.|#...#|#...#|#####|#...#|#...#|#...#'; D = '####.|#...#|#...#|#...#|#...#|#...#|####.'
   }
-  $Glyph['B'] = '####.|#...#|#...#|####.|#...#|#...#|####.'
   $WordRows = $null
   if ($S.Mode -eq 'ui') {
-    $word = 'Boundless'
+    for ($q = 0; $q -lt 8; $q++) {
+      $line = New-Object Text.StringBuilder
+      for ($x = 0; $x -lt 16; $x++) {
+        $t = if ($MarkPx[2 * $q][$x] -eq '#') { 1 } else { 0 }
+        $b = if ($MarkPx[2 * $q + 1][$x] -eq '#') { 2 } else { 0 }
+        [void]$line.Append($HB[$t + $b])
+      }
+      $MarkRows += $line.ToString()
+    }
+    $word = 'READER'
     $px = @('', '', '', '', '', '', '', '')
     for ($i = 0; $i -lt $word.Length; $i++) {
       $parts = $Glyph[[string]$word[$i]].Split('|')
@@ -168,8 +176,6 @@
   }
 
   $IW = if ($S.Tier -eq 'compact') { 48 } else { 62 }
-  $Tag1 = 'Comics, manga and novels, '
-  $Tag2 = 'one liquid glass library.'
 
   function Trim-To([string]$s, [int]$n) { if ($s.Length -le $n) { $s } elseif ($n -gt 1) { $s.Substring(0, $n - 1) + '~' } else { '' } }
 
@@ -181,37 +187,41 @@
     $T = $S.T
     $w = $IW
     try { $cols = $Host.UI.RawUI.WindowSize.Width } catch { $cols = 80 }
-    $margin = [Math]::Max(0, [int](($cols - ($w + 2)) / 2))
+    $margin = [Math]::Max(0, [int](($cols - $w) / 2))
     $pad = ' ' * $margin
     $out = New-Object Text.StringBuilder
     [void]$out.Append("$E[H")
-    $shift = if ($S.Anim) { $T * 2 } else { 0 }
-    $bi = { param($i) $gBrd[(($i + $shift) % 72 + 72) % 72] }
 
     function EmitRow($row) {
-      [void]$out.Append($pad).Append((& $bi 0)).Append($G.V).Append($RS)
-      [void]$out.Append($row.s.ToString()).Append($RS)
-      $fill = $w - $row.n
-      if ($fill -gt 0) { [void]$out.Append(' ' * $fill) }
-      [void]$out.Append((& $bi 40)).Append($G.V).Append($RS).Append("$E[K`n")
+      [void]$out.Append($pad).Append($row.s.ToString()).Append($RS).Append("$E[K`n")
     }
     function Blank { EmitRow (New-Row) }
     function Center($row, [int]$len) { $row.s.Append(' ' * [Math]::Max(0, [int](($w - $len) / 2))) | Out-Null; $row.n += [Math]::Max(0, [int](($w - $len) / 2)) }
+    # A hairline rule; with a label it is a small caps eyebrow in the middle of the rule.
+    function Hair([string]$label) {
+      $row = New-Row
+      if ($label) {
+        $lab = ' ' + (($label.ToCharArray()) -join ' ') + ' '
+        $side = [Math]::Max(0, [int](($w - $lab.Length) / 2))
+        Put $row $cRule ([string]$G.H * $side)
+        Put $row $cDim $lab
+        Put $row $cRule ([string]$G.H * [Math]::Max(0, $w - $side - $lab.Length))
+      } else {
+        Put $row $cRule ([string]$G.H * $w)
+      }
+      EmitRow $row
+    }
 
-    $top = New-Object Text.StringBuilder
-    [void]$top.Append($pad).Append((& $bi 0)).Append($G.TL)
-    for ($i = 0; $i -lt $w; $i++) { [void]$top.Append((& $bi $i)).Append($G.H) }
-    [void]$top.Append((& $bi 60)).Append($G.TR).Append($RS).Append("$E[K`n")
-    [void]$out.Append($top.ToString())
-
+    Hair ''
     Blank
     if ($S.Tier -eq 'full') {
-      foreach ($mr in $MarkRows) {
+      for ($q = 0; $q -lt $MarkRows.Count; $q++) {
         $row = New-Row
-        Center $row 36
-        for ($x = 0; $x -lt 36; $x++) {
-          $v = [int]([string]$mr[$x])
-          if ($v -eq 0) { Put $row '' ' ' } else { Put $row $gAur[(($x * 2 + $shift) % $AUR + $AUR) % $AUR] $HB[$v] }
+        $len = $MarkRows[$q].Length
+        Center $row $len
+        for ($x = 0; $x -lt $len; $x++) {
+          $c = $MarkRows[$q][$x]
+          if ($c -eq ' ') { Put $row '' ' ' } else { Put $row $gMk[$q] ([string]$c) }
         }
         EmitRow $row
       }
@@ -224,28 +234,20 @@
         Center $row $len
         for ($x = 0; $x -lt $len; $x++) {
           $c = $WordRows[$k][$x]
-          if ($c -eq ' ') { Put $row '' ' ' } else { Put $row $gWm[[Math]::Min($WMN - 1, [int]($x * $WMN / $len))] ([string]$c) }
+          if ($c -eq ' ') { Put $row '' ' ' } else { Put $row $gWm[$k] ([string]$c) }
         }
         EmitRow $row
       }
       Blank
-      $row = New-Row
-      Center $row 51
-      Put $row $cTxt $Tag1
-      for ($i = 0; $i -lt $Tag2.Length; $i++) { Put $row $gTag[$i] ([string]$Tag2[$i]) }
-      EmitRow $row
-      Blank
-      $row = New-Row
-      Center $row 28
-      Put $row ($pillBg + $pillFg + $bold) ' SYNC '; Put $row $RS '  '
-      Put $row ($pillBg + $pillFg + $bold) ' OFFLINE '; Put $row $RS '  '
-      Put $row ($pillBg + $pillFg + $bold) ' STREAKS '
-      EmitRow $row
+      Hair 'INSTALLER'
       Blank
     } else {
       $row = New-Row
-      Center $row 9
-      for ($i = 0; $i -lt 9; $i++) { Put $row $gWm[$i * 5] ([string]'Boundless'[$i]) }
+      Center $row 11
+      for ($i = 0; $i -lt 6; $i++) {
+        Put $row $gWc[$i] ([string]'READER'[$i])
+        if ($i -lt 5) { Put $row '' ' ' }
+      }
       EmitRow $row
       Blank
     }
@@ -256,11 +258,10 @@
       $row = New-Row
       Put $row '' '   '
       switch ($S.Stage[$i]) {
-        'done' { Put $row $cCy $G.Check; $nc = $cLav; $bd = '' }
+        'done' { Put $row $cGold $G.Check; $nc = $cBody; $bd = '' }
         'active' {
-          $idx = (($T * 3 + $i * 5) % $AUR)
-          $sp = if ($S.Anim) { $G.Spin[[int]($T / 2) % 4] } else { $G.Spin[0] }
-          Put $row $gAur[$idx] $sp; $nc = $cTxt; $bd = $bold
+          $sp = if ($S.Anim) { $G.Spin[[int]($T / 3) % 4] } else { $G.Spin[0] }
+          Put $row $cGold $sp; $nc = $cTxt; $bd = $bold
         }
         'error' { Put $row $cErr $G.Cross; $nc = $cErr; $bd = '' }
         default { Put $row $cDim $G.Pend; $nc = $cDim; $bd = '' }
@@ -286,27 +287,26 @@
     Put $row '' '   '
     EmitRow $row
 
+    # The progress line: gold on a dim track.
     $row = New-Row
     Put $row '' '   '
     $bw = $w - 6
     $p = $S.Pct
     $filled = if ($p -ge 0) { [int]($bw * $p) } else { 0 }
+    $fillCh = if ($rich) { [string]$G.Heavy } else { $Full }
+    $trackCh = if ($rich) { [string]$G.H } else { $Track }
+    $trackCol = if ($rich) { $cRule } else { $cDim }
     for ($i = 0; $i -lt $bw; $i++) {
       if ($p -ge 0 -and $i -lt $filled) {
-        $col = $gAur[(($i * 2 + $T * 3) % $AUR + $AUR) % $AUR]
-        if ($rich) {
-          $hi = [int][Math]::Round(3.5 + 3.4 * [Math]::Sin($i * 0.45 - $(if ($S.Anim) { $T * 0.35 } else { 0 })))
-          Put $row $col $WaveH[[Math]::Max(0, [Math]::Min(7, $hi))]
-        } else { Put $row $col $Full }
+        Put $row $cGold $fillCh
       } elseif ($p -lt 0) {
-        $pos = if ($S.Anim) { ($T * 1.1) % ($bw + 16) - 8 } else { $bw / 2 }
+        $pos = if ($S.Anim) { ($T * 0.8) % ($bw + 16) - 8 } else { $bw / 2 }
         $d = [Math]::Abs($i - $pos)
-        if ($d -lt 7) {
-          $col = $gAur[(($i * 2 + $T * 3) % $AUR + $AUR) % $AUR]
-          if ($rich) { Put $row $col $WaveH[[Math]::Max(0, [Math]::Min(7, 7 - [int]$d))] } else { Put $row $col $Full }
-        } else { Put $row $cDim $(if ($rich) { $WaveH[0] } else { $Track }) }
+        if ($d -lt 3) { Put $row $cGold $fillCh }
+        elseif ($d -lt 6) { Put $row $cGoldDim $fillCh }
+        else { Put $row $trackCol $trackCh }
       } else {
-        Put $row $cDim $(if ($rich) { $WaveH[0] } else { $Track })
+        Put $row $trackCol $trackCh
       }
     }
     Put $row '' '   '
@@ -322,26 +322,22 @@
           for ($m = 0; $m -lt $S.Menu.Count; $m++) {
             $label = ' [' + $S.Menu[$m].k + '] ' + $S.Menu[$m].t + ' '
             if ($used + $label.Length + 1 -gt $w - 6) { break }
-            if ($m -eq $S.Sel) { Put $row ($selBg + $white + $bold) $label } else { Put $row $cLav $label }
+            if ($m -eq $S.Sel) { Put $row ($selBg + $cInk + $bold) $label } else { Put $row $cBody $label }
             Put $row $RS ' '
             $used += $label.Length + 1
           }
         }
       } else {
         $ft = Trim-To $S.Foot[$i] ($w - 6)
-        $fc = if ($i -eq 0) { $cLav } else { $cDim }
+        $fc = if ($i -eq 0) { $cBody } else { $cDim }
         if ($S.StatusKind -eq 'err') { $fc = $cTxt }
         Put $row $fc $ft
       }
       EmitRow $row
     }
     Blank
-
-    $bot = New-Object Text.StringBuilder
-    [void]$bot.Append($pad).Append((& $bi 0)).Append($G.BL)
-    for ($i = 0; $i -lt $w; $i++) { [void]$bot.Append((& $bi $i)).Append($G.H) }
-    [void]$bot.Append((& $bi 60)).Append($G.BR).Append($RS).Append("$E[K`n$E[J")
-    [void]$out.Append($bot.ToString())
+    Hair ''
+    [void]$out.Append("$E[J")
     [Console]::Out.Write($out.ToString())
   }
 
@@ -488,7 +484,7 @@
   function Close-App {
     $running = Get-Running
     if (-not $running) { return $false }
-    Log ('closing ' + $running.Count + ' Boundless process(es)')
+    Log ('closing ' + $running.Count + ' Reader process(es)')
     foreach ($p in $running) { try { [void]$p.CloseMainWindow() } catch {} }
     $until = (Get-Date).AddSeconds(10)
     while ((Get-Date) -lt $until -and (Get-Running)) { Frame }
@@ -641,7 +637,7 @@
       1620 { 'The installer file is damaged (1620).' }
       1622 { 'The installer log could not be written (1622).' }
       1625 { 'This computer blocks the install by policy (1625).' }
-      1638 { 'Another version of Boundless is installed (1638).' }
+      1638 { 'Another version of Reader is installed (1638).' }
       1925 { 'This needs administrator rights (1925).' }
       default { 'Windows Installer stopped with code ' + $code + '.' }
     }
@@ -710,14 +706,14 @@
   }
 
   # ---- the run --------------------------------------------------------------------------------------
-  Log ('Boundless installer ' + $InstallerVersion + ' on ' + [Environment]::OSVersion.VersionString + ', PowerShell ' + $PSVersionTable.PSVersion + ', mode ' + $S.Mode + '/' + $S.Tier + ', demo ' + $Demo)
+  Log ('Reader installer ' + $InstallerVersion + ' on ' + [Environment]::OSVersion.VersionString + ', PowerShell ' + $PSVersionTable.PSVersion + ', mode ' + $S.Mode + '/' + $S.Tier + ', demo ' + $Demo)
   Log ('install dir ' + $InstallDir + ', data dir ' + $DataDir)
   Log ('terminal: vt ' + $vtOk + ', host ' + $Host.Name + ', size ' + $cols + 'x' + $rows + ', NO_COLOR ' + [bool]$env:NO_COLOR + ', plain env ' + $env:BOUNDLESS_PLAIN + ', output redirected ' + [Console]::IsOutputRedirected)
   try {
-    if ([Environment]::OSVersion.Version.Major -lt 10) { Write-Host 'Boundless needs Windows 10 or later.'; return }
-    if (-not [Environment]::Is64BitOperatingSystem) { Write-Host 'Boundless for Windows needs a 64-bit PC.'; return }
+    if ([Environment]::OSVersion.Version.Major -lt 10) { Write-Host 'Reader needs Windows 10 or later.'; return }
+    if (-not [Environment]::Is64BitOperatingSystem) { Write-Host 'Reader for Windows needs a 64-bit PC.'; return }
     Ui-Begin
-    if ($S.Mode -eq 'plain') { Say ''; Say ('Boundless installer ' + $InstallerVersion + $(if ($Demo) { ' (demo, nothing is changed)' } else { '' })) }
+    if ($S.Mode -eq 'plain') { Say ''; Say ('Reader installer ' + $InstallerVersion + $(if ($Demo) { ' (demo, nothing is changed)' } else { '' })) }
     for ($i = 0; $i -lt 8 -and $S.Mode -eq 'ui'; $i++) { Frame }
 
     # 1. check
@@ -766,15 +762,15 @@
       if (($dlUrl -notlike "https://github.com/$Repo/releases/download/*") -and ($dlUrl -notlike "https://github.com/$OldRepo/releases/download/*")) { Fail 0 'The release points somewhere unexpected, so nothing was downloaded.' @($dlUrl) }
       $sumsAsset = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
     }
-    # this PC: Windows version, disk, the Visual C++ runtime Boundless needs, the graphics driver
+    # this PC: Windows version, disk, the Visual C++ runtime Reader needs, the graphics driver
     $req = Test-Requirements
     Log ('requirements: ' + (Summarize-Requirements $req))
     $S.Note0 = ''
-    if ($req.WinBuild -lt 17763) { Fail 0 'Boundless needs Windows 10 version 1809 or later.' @('Update Windows, then run the installer again.') }
+    if ($req.WinBuild -lt 17763) { Fail 0 'Reader needs Windows 10 version 1809 or later.' @('Update Windows, then run the installer again.') }
     if ($req.FreeGb -ge 0 -and $req.FreeGb -lt 1.5) { Fail 0 'There is not enough free disk space.' @(('{0} GB is free on the install drive and 1.5 GB is needed.' -f $req.FreeGb)) }
     if ($env:BOUNDLESS_VC_FORCE -eq '1') { $req.VcOk = $false }
     if (-not $req.VcOk -and ($env:BOUNDLESS_CHECK_ONLY -ne '1' -or $env:BOUNDLESS_VC_FORCE -eq '1')) {
-      Set-Status 'Installing the Visual C++ runtime that Boundless needs' '' 'txt'
+      Set-Status 'Installing the Visual C++ runtime that Reader needs' '' 'txt'
       $S.Detail[0] = 'Microsoft Visual C++ runtime'
       if ($Demo) { for ($i = 0; $i -lt 30; $i++) { Frame } }
       else {
@@ -810,7 +806,7 @@
       else { $relation = 'update' }
     }
     if ($relation -eq 'update') { Set-Stage 0 'done' ($instLabel + '  ' + $G.Arrow + '  ' + $latestVer) }
-    else { Set-Stage 0 'done' ('Boundless ' + $latestVer) }
+    else { Set-Stage 0 'done' ('Reader ' + $latestVer) }
 
     if ($env:BOUNDLESS_CHECK_ONLY -eq '1') {
       $S.Result = 'checked'
@@ -826,12 +822,12 @@
         Set-Stage 5 'done' 'Ready to read'
       }
       $S.Pct = 1.0
-      if ($relation -eq 'same') { Set-Status ('Boundless ' + $latestVer + ' is already installed') '' 'ok' }
+      if ($relation -eq 'same') { Set-Status ('Reader ' + $latestVer + ' is already installed') '' 'ok' }
       else { Set-Status ('You have a newer build (' + $instLabel + ') than the latest release (' + $latestVer + ')') '' 'ok' }
       $S.Foot = @('Reinstall repairs the app and keeps your library.', ('Log: ' + $LogFile), '')
       if ($env:BOUNDLESS_REINSTALL -eq '1') { $Reinstall = $true }
-      if ($S.Mode -eq 'plain' -and -not $Reinstall) { Say ('Boundless ' + $instLabel + ' is installed, the latest release is ' + $latestVer + '. Nothing to do.'); $S.Result = 'same'; return }
-      $items = @(@{ k = 'L'; t = 'Launch Boundless' }, @{ k = 'R'; t = 'Reinstall' }, @{ k = 'N'; t = "What's new" }, @{ k = 'Q'; t = 'Quit' })
+      if ($S.Mode -eq 'plain' -and -not $Reinstall) { Say ('Reader ' + $instLabel + ' is installed, the latest release is ' + $latestVer + '. Nothing to do.'); $S.Result = 'same'; return }
+      $items = @(@{ k = 'L'; t = 'Launch Reader' }, @{ k = 'R'; t = 'Reinstall' }, @{ k = 'N'; t = "What's new" }, @{ k = 'Q'; t = 'Quit' })
       while (-not $Reinstall) {
         $c = Show-Menu $items
         if ($c -eq 'L') { if (-not $Demo) { try { Start-Process $Inst.Exe -WorkingDirectory $Inst.Dir } catch {} }; break }
@@ -851,7 +847,7 @@
     try {
       $total = [double]$asset.size
       Set-Stage 1 'active' 'starting'
-      Set-Status ('Downloading Boundless ' + $latestVer) '0%' 'txt'
+      Set-Status ('Downloading Reader ' + $latestVer) '0%' 'txt'
       $S.Pct = 0.0
       if ($Demo) {
         $t0 = $S.T; $span = 90
@@ -922,7 +918,7 @@
 
       # 4. close and back up
       Set-Stage 3 'active' 'checking'
-      Set-Status 'Closing Boundless and saving your library' '' 'txt'
+      Set-Status 'Closing Reader and saving your library' '' 'txt'
       $S.Pct = -1.0
       $detail = ''
       if ($Demo) {
@@ -942,12 +938,12 @@
 
       # 5. install
       Set-Stage 4 'active' 'starting'
-      Set-Status ('Installing Boundless ' + $latestVer) '' 'txt'
+      Set-Status ('Installing Reader ' + $latestVer) '' 'txt'
       $S.Pct = -1.0
       if ($Demo) {
         $until = $S.T + 70
         Wait-Until { $S.T -ge $until } $null
-        if ($env:BOUNDLESS_DEMO_FAIL -eq '1') { Fail 4 'The installer could not finish.' @('Windows Installer hit a fatal error (1603).', 'Close Boundless and the installer window, then retry.') }
+        if ($env:BOUNDLESS_DEMO_FAIL -eq '1') { Fail 4 'The installer could not finish.' @('Windows Installer hit a fatal error (1603).', 'Close Reader and the installer window, then retry.') }
       } else {
         $msiLog = Join-Path ([IO.Path]::GetTempPath()) ('Boundless-msi-' + $Stamp + '.log')
         $installArgs = '/i "' + $msi + '" /qn /norestart INSTALLDIR="' + $InstallDir + '" /l*v "' + $msiLog + '"'
@@ -980,7 +976,7 @@
           if ($code -ne 0 -and $code -ne 3010 -and $code -ne 1641) {
             $why = Get-MsiProblem $msiLog2
             $lines = @((Explain-Code $code)) + @($why)
-            if ($code -eq 1603 -or $code -eq 1925) { $lines += 'Close Boundless and the installer window, then retry.' }
+            if ($code -eq 1603 -or $code -eq 1925) { $lines += 'Close Reader and the installer window, then retry.' }
             $lines = $lines | Select-Object -First 2
             Fail 4 'The installer could not finish.' $lines
           }
@@ -998,9 +994,9 @@
     Set-Stage 5 'done' 'Ready to read'
     $S.Pct = 1.0; $S.Right = ''
     if ($Demo) { Set-Status 'Demo complete, nothing was installed' '' 'ok' }
-    elseif ($relation -eq 'update') { Set-Status ('Updated to Boundless ' + $latestVer) '' 'ok' }
-    else { Set-Status ('Boundless ' + $latestVer + ' is installed') '' 'ok' }
-    $S.Foot = @('Open Boundless from the Start menu or the button below.', 'Your library and settings live in %LOCALAPPDATA%\Boundless.', ('Log: ' + $LogFile))
+    elseif ($relation -eq 'update') { Set-Status ('Updated to Reader ' + $latestVer) '' 'ok' }
+    else { Set-Status ('Reader ' + $latestVer + ' is installed') '' 'ok' }
+    $S.Foot = @('Open Reader from the Start menu or the button below.', 'Your library and settings live in %LOCALAPPDATA%\Boundless.', ('Log: ' + $LogFile))
     if ($S.Note0) {
       $nl = @(Wrap-Text $S.Note0 ($IW - 6))
       $S.Foot = @($nl[0], $(if ($nl.Count -gt 1) { $nl[1] } else { '' }), ('Log: ' + $LogFile))
@@ -1010,12 +1006,12 @@
       Say ''; Say ($S.Status + '.')
       if ($S.Note0) { Say ('Note: ' + $S.Note0) }
       if (-not $Demo -and -not $S.NoKeys) {
-        $reply = Read-Host 'Launch Boundless now? [Y/n]'
+        $reply = Read-Host 'Launch Reader now? [Y/n]'
         if ($reply -notmatch '^[Nn]') { try { Start-Process (App-Exe $InstallDir) -WorkingDirectory $InstallDir } catch {} }
       }
       return
     }
-    $items = @(@{ k = 'L'; t = 'Launch Boundless' }, @{ k = 'N'; t = "What's new" }, @{ k = 'D'; t = 'Discord' }, @{ k = 'Q'; t = 'Quit' })
+    $items = @(@{ k = 'L'; t = 'Launch Reader' }, @{ k = 'N'; t = "What's new" }, @{ k = 'D'; t = 'Discord' }, @{ k = 'Q'; t = 'Quit' })
     if ($S.NoKeys) { for ($i = 0; $i -lt 10; $i++) { Frame }; return }
     while ($true) {
       $c = Show-Menu $items
@@ -1037,9 +1033,9 @@
   } finally {
     Ui-End
     if ($S.Result -eq 'installed' -and $Demo) { Write-Host ''; Write-Host ('Demo finished, nothing was changed. Log: ' + $LogFile) }
-    elseif ($S.Result -eq 'installed') { Write-Host ''; Write-Host ('Boundless is installed. Log: ' + $LogFile) }
-    elseif ($S.Result -eq 'failed') { Write-Host ''; Write-Host ('Boundless was not installed. Log: ' + $LogFile) }
-    elseif ($S.Result -eq 'same') { Write-Host ''; Write-Host ('Boundless is up to date. Log: ' + $LogFile) }
+    elseif ($S.Result -eq 'installed') { Write-Host ''; Write-Host ('Reader is installed. Log: ' + $LogFile) }
+    elseif ($S.Result -eq 'failed') { Write-Host ''; Write-Host ('Reader was not installed. Log: ' + $LogFile) }
+    elseif ($S.Result -eq 'same') { Write-Host ''; Write-Host ('Reader is up to date. Log: ' + $LogFile) }
     elseif ($S.Result -eq 'checked') { Write-Host $S.Note }
   }
 }
