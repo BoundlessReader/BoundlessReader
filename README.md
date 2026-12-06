@@ -33,7 +33,7 @@ On iPhone, iPad, Android, Mac and Windows.
 
 <table align="center" width="100%">
   <tr>
-    <td align="center" width="25%"><img src=".github/assets/screens/01-library.jpg" width="100%" alt="Library: everything you read in one place"><br><sub><b>Library</b><br>Everything you read in one place</sub></td>
+    <td align="center" width="25%"><img src=".github/assets/screens/01-library.jpg" width="100%" alt="Library: everything you read in one place"><br><sub><b>Library</b><br>Everything you read</sub></td>
     <td align="center" width="25%"><img src=".github/assets/screens/02-browse.jpg" width="100%" alt="Browse the sources you choose"><br><sub><b>Browse</b><br>The sources you choose</sub></td>
     <td align="center" width="25%"><img src=".github/assets/screens/03-novels.jpg" width="100%" alt="Novels, set just how you like them"><br><sub><b>Reader</b><br>Comics and novels, your way</sub></td>
     <td align="center" width="25%"><img src=".github/assets/screens/04-appearance.jpg" width="100%" alt="Accents, themes and app icons"><br><sub><b>Appearance</b><br>Accents, themes and icons</sub></td>
