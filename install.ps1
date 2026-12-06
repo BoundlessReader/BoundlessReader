@@ -10,7 +10,7 @@
 #   BOUNDLESS_DEMO=1        preview the installer, download and change nothing
 #   BOUNDLESS_PLAIN=1       plain text, no colors or animation
 #   BOUNDLESS_NO_ANIM=1     colors but no animation
-#   BOUNDLESS_INSTALL_DIR   where to install (default %LOCALAPPDATA%\Programs\Boundless)
+#   BOUNDLESS_INSTALL_DIR   where to install (default %LOCALAPPDATA%\Programs\Reader, or the old Programs\Boundless when that holds the app)
 #   BOUNDLESS_INSTALL_LOG   where to write the log (default %TEMP%\Boundless-install-<time>.log)
 #   BOUNDLESS_BACKUPS       how many library backups to keep (default 5)
 #   BOUNDLESS_LOCAL_MSI     install this MSI file instead of downloading one (testing)
@@ -27,7 +27,10 @@
   $DiscordUrl = 'https://discord.gg/BDbk4AYV72'
   $Demo = $env:BOUNDLESS_DEMO -eq '1'
   $LocalMsi = $env:BOUNDLESS_LOCAL_MSI
-  $InstallDir = if ($env:BOUNDLESS_INSTALL_DIR) { $env:BOUNDLESS_INSTALL_DIR.TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\Boundless' }
+  # The app is Reader.exe from 4.0 on; older installs are Boundless.exe in Programs\Boundless and are updated where they are.
+  function App-Exe([string]$dir) { $r = Join-Path $dir 'Reader.exe'; if (Test-Path -LiteralPath $r) { $r } else { Join-Path $dir 'Boundless.exe' } }
+  $OldDir = Join-Path $env:LOCALAPPDATA 'Programs\Boundless'
+  $InstallDir = if ($env:BOUNDLESS_INSTALL_DIR) { $env:BOUNDLESS_INSTALL_DIR.TrimEnd('\') } elseif (Test-Path -LiteralPath (Join-Path $OldDir 'Boundless.exe')) { $OldDir } else { Join-Path $env:LOCALAPPDATA 'Programs\Reader' }
   $DataDir = if ($env:BOUNDLESS_DATA_DIR) { $env:BOUNDLESS_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'Boundless' }
   $Keep = 5
   if ($env:BOUNDLESS_BACKUPS -match '^\d+$') { $Keep = [int]$env:BOUNDLESS_BACKUPS }
@@ -452,12 +455,12 @@
 
   # ---- helpers: versions --------------------------------------------------------------------------
   function Get-Installed {
-    $r = @{ Found = $false; Version = $null; Build = $null; Code = $null; Dir = $InstallDir; Legacy = $false; Exe = Join-Path $InstallDir 'Boundless.exe' }
+    $r = @{ Found = $false; Version = $null; Build = $null; Code = $null; Dir = $InstallDir; Legacy = $false; Exe = App-Exe $InstallDir }
     $keys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')
     foreach ($k in $keys) {
       foreach ($c in (Get-ChildItem $k -ErrorAction SilentlyContinue)) {
         $p = Get-ItemProperty $c.PSPath -ErrorAction SilentlyContinue
-        if ($p.DisplayName -eq 'Boundless' -and ($p.UninstallString -match 'MsiExec')) {
+        if (($p.DisplayName -eq 'Boundless' -or $p.DisplayName -eq 'Reader') -and ($p.UninstallString -match 'MsiExec')) {
           $r.Found = $true; $r.Version = [string]$p.DisplayVersion
           if ($p.UninstallString -match '(\{[0-9A-Fa-f-]{36}\})') { $r.Code = $Matches[1] }
           if ($p.InstallLocation) { $r.Dir = ([string]$p.InstallLocation).TrimEnd('\') }
@@ -479,7 +482,7 @@
 
   function Get-Running {
     $list = @()
-    foreach ($p in (Get-Process -Name 'Boundless' -ErrorAction SilentlyContinue)) { $list += $p }
+    foreach ($p in (Get-Process -Name 'Boundless', 'Reader' -ErrorAction SilentlyContinue)) { $list += $p }
     $list
   }
   function Close-App {
@@ -968,7 +971,7 @@
           $S.Detail[4] = 'cleaning up and trying again'
           [void](Close-App)
           if ($uninstallArgs) { [void](Run-Msiexec $uninstallArgs) }
-          if ((Test-Path -LiteralPath $InstallDir) -and ((Test-Path (Join-Path $InstallDir 'Boundless.exe')) -or (Test-Path (Join-Path $InstallDir 'boundless.exe')) -or (Test-Path (Join-Path $InstallDir 'flutter_windows.dll')))) {
+          if ((Test-Path -LiteralPath $InstallDir) -and ((Test-Path (Join-Path $InstallDir 'Reader.exe')) -or (Test-Path (Join-Path $InstallDir 'Boundless.exe')) -or (Test-Path (Join-Path $InstallDir 'boundless.exe')) -or (Test-Path (Join-Path $InstallDir 'flutter_windows.dll')))) {
             try { Remove-Item -LiteralPath $InstallDir -Recurse -Force } catch { Log ('could not remove ' + $InstallDir + ': ' + $_.Exception.Message) }
           }
           $S.Detail[4] = Short-Path $InstallDir
@@ -982,8 +985,8 @@
             Fail 4 'The installer could not finish.' $lines
           }
         }
-        $newExe = Join-Path $InstallDir 'Boundless.exe'
-        if (-not (Test-Path -LiteralPath $newExe)) { Fail 4 'The install finished but Boundless.exe is missing.' @('See the log: ' + $LogFile) }
+        $newExe = App-Exe $InstallDir
+        if (-not (Test-Path -LiteralPath $newExe)) { Fail 4 'The install finished but Reader.exe is missing.' @('See the log: ' + $LogFile) }
         Log ('installed ' + (Get-Item -LiteralPath $newExe).VersionInfo.ProductVersion)
       }
       Set-Stage 4 'done' (Short-Path $InstallDir)
@@ -1008,7 +1011,7 @@
       if ($S.Note0) { Say ('Note: ' + $S.Note0) }
       if (-not $Demo -and -not $S.NoKeys) {
         $reply = Read-Host 'Launch Boundless now? [Y/n]'
-        if ($reply -notmatch '^[Nn]') { try { Start-Process (Join-Path $InstallDir 'Boundless.exe') -WorkingDirectory $InstallDir } catch {} }
+        if ($reply -notmatch '^[Nn]') { try { Start-Process (App-Exe $InstallDir) -WorkingDirectory $InstallDir } catch {} }
       }
       return
     }
@@ -1016,7 +1019,7 @@
     if ($S.NoKeys) { for ($i = 0; $i -lt 10; $i++) { Frame }; return }
     while ($true) {
       $c = Show-Menu $items
-      if ($c -eq 'L') { if (-not $Demo) { try { Start-Process (Join-Path $InstallDir 'Boundless.exe') -WorkingDirectory $InstallDir } catch {} }; break }
+      if ($c -eq 'L') { if (-not $Demo) { try { Start-Process (App-Exe $InstallDir) -WorkingDirectory $InstallDir } catch {} }; break }
       elseif ($c -eq 'N') { try { Start-Process ("https://github.com/$Repo/releases/tag/$tag") } catch {} }
       elseif ($c -eq 'D') { try { Start-Process $DiscordUrl } catch {} }
       else { break }
