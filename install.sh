@@ -1,16 +1,16 @@
 #!/bin/bash
-# Boundless macOS installer and updater
+# Reader macOS installer and updater
 # Usage: bash <(curl -fsSL "https://raw.githubusercontent.com/BoundlessReader/BoundlessReader/main/install.sh")
 #
 # Downloads the latest release from github.com/BoundlessReader/BoundlessReader, checks it
-# against the SHA-256 GitHub publishes for the file and replaces Boundless.app.
+# against the SHA-256 GitHub publishes for the file and replaces Boundless.app (the app bundle keeps its name).
 #
 # Flags: --demo (preview, changes nothing) --discord --no-anim --plain --help --version
 # Env:   BOUNDLESS_INSTALL_DIR (default /Applications), NO_COLOR, BOUNDLESS_NO_ANIM
 # Test hooks: BOUNDLESS_FAKE_UNAME=<uname -s output>, BOUNDLESS_FAKE_WSL=1
 set -euo pipefail
 
-INSTALLER_VERSION="2.0.0"
+INSTALLER_VERSION="2.1.0"
 # The repo as GitHub names it now. It was BoundlessReader/Boundless until 2026-11-12: that name still answers, but the addresses
 # GitHub sends for the files carry the new one.
 REPO="BoundlessReader/BoundlessReader"
@@ -25,12 +25,12 @@ FORCE_PLAIN=0
 
 usage() {
   cat <<'EOF'
-Boundless installer
+Reader installer
 
 Usage: bash install.sh [options]
 
   --demo       Preview the installer without downloading or changing anything
-  --discord    Open the Boundless Discord invite
+  --discord    Open the Reader Discord invite
   --no-anim    Skip the animations
   --plain      Plain text output, no colors
   --version    Show the installer version
@@ -46,7 +46,7 @@ for arg in "$@"; do
     --discord) DISCORD_ONLY=1 ;;
     --no-anim) NO_ANIM=1 ;;
     --plain) FORCE_PLAIN=1 ;;
-    --version) echo "Boundless installer $INSTALLER_VERSION"; exit 0 ;;
+    --version) echo "Reader installer $INSTALLER_VERSION"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
@@ -96,7 +96,7 @@ if [ "$MODE" != plain ]; then
   case "$ROWS$COLS" in ''|*[!0-9]*) ROWS=24; COLS=80 ;; esac
   [ "$ROWS" -gt 0 ] || ROWS=24
   [ "$COLS" -gt 0 ] || COLS=80
-  if [ "$COLS" -ge 80 ] && [ "$ROWS" -ge 25 ]; then TIER=full
+  if [ "$COLS" -ge 58 ] && [ "$ROWS" -ge 32 ]; then TIER=full
   elif [ "$COLS" -ge 58 ] && [ "$ROWS" -ge 23 ]; then TIER=mid
   elif [ "$COLS" -ge 40 ] && [ "$ROWS" -ge 17 ]; then TIER=compact
   else MODE=plain
@@ -156,12 +156,11 @@ q256() {
   if [ "$dg" -lt "$dc" ]; then Q=$(( 232 + gv )); else Q=$(( 16 + 36 * ri + 6 * gi + bi )); fi
 }
 
-q16() { # plain 16-color: blue, magenta, cyan, default text
+q16() { # plain 16-color: red, gold (yellow), light text, dim grey
   local r=$1 g=$2 b=$3
-  if [ $(( r + g + b )) -gt 560 ]; then Q=39
-  elif [ "$g" -gt $(( r + 40 )) ] && [ "$b" -gt 160 ]; then Q=36
-  elif [ "$r" -gt 90 ] && [ "$b" -gt 150 ]; then Q=35
-  elif [ "$b" -gt "$r" ]; then Q=34
+  if [ "$r" -gt 200 ] && [ "$g" -lt 130 ]; then Q=31
+  elif [ "$r" -gt 120 ] && [ $(( r - b )) -gt 50 ]; then Q=33
+  elif [ $(( r + g + b )) -gt 480 ]; then Q=39
   else Q=90
   fi
 }
@@ -175,12 +174,8 @@ rgb_seq() { # kind(38|48) r g b -> CS
 }
 
 GF=()
-AUR=0;  AURN=72
-WM=72;  WMN=48
-WMH=120
-TAG=168; TAGN=24
-BRD=192; BRDN=48
-BRDD=240
+GM=0; GW=8; GC=12
+
 
 grad_make() { # base count r g b r g b ...
   local base=$1 n=$2 i t seg f ns r g b
@@ -253,44 +248,31 @@ JS
 }
 
 # ── art ───────────────────────────────────────────────────────────────────────
-# One awk run draws the infinity mark and the wordmark as rows of half-block codes
-# (0 empty, 1 upper half, 2 lower half, 3 full).
-INFB=(); INFW=18; WMK=()
+# The R mark (16 x 16 pixels, two pixel rows per text row) and the READER wordmark
+# (5 x 7 glyphs), as rows of half block codes (0 empty, 1 upper, 2 lower, 3 full).
+HB=(" " "▀" "▄" "█")
+MARKC=(); MARKR=(); MARKW=16
+WORDC=(); WORDR=(); WORDW=0
+blocks() { # codes -> BLK
+  local s=$1 i
+  BLK=""
+  for (( i = 0; i < ${#s}; i++ )); do BLK+="${HB[${s:i:1}]}"; done
+}
 art_init() {
   local out kind row
-  out=$(awk -v CW=18 '
+  out=$(awk '
   BEGIN {
-    DW = CW * 2; DH = 16; r = 1.45; a = DW / 2 - r - 0.6; n = 420
-    for (i = 0; i < n; i++) {
-      t = 6.283185307 * i / n; d = 1 + sin(t) * sin(t)
-      px[i] = DW / 2 + a * cos(t) / d
-      py[i] = DH / 2 + a * sin(t) * cos(t) / d * 0.92
+    split("############....|##############..|####......#####.|####.......####.|####.......####.|####......#####.|##############..|#############...|####.#####......|####..#####.....|####...#####....|####....#####...|####.....#####..|####......#####.|####.......#####|####........####", mk, "|")
+    for (q = 0; q < 8; q++) {
+      s = ""
+      for (x = 1; x <= 16; x++) s = s ((substr(mk[2 * q + 1], x, 1) == "#") + 2 * (substr(mk[2 * q + 2], x, 1) == "#"))
+      print "M " s
     }
-    for (y = 0; y < DH; y++) for (x = 0; x < DW; x++) {
-      cx = x + 0.5; cy = y + 0.5; best = 1e9
-      for (i = 0; i < n; i++) { dx = cx - px[i]; dy = cy - py[i]; q = dx * dx + dy * dy; if (q < best) best = q }
-      g[x, y] = (best <= r * r) ? 1 : 0
-    }
-    split("1 2 4 64", b0, " "); split("8 16 32 128", b1, " ")
-    line = "I"
-    for (k = 0; k < 4; k++) for (cx = 0; cx < CW; cx++) {
-      v = 0
-      for (dy = 0; dy < 4; dy++) {
-        if (g[2 * cx, 4 * k + dy]) v += b0[dy + 1]
-        if (g[2 * cx + 1, 4 * k + dy]) v += b1[dy + 1]
-      }
-      line = line " " v
-    }
-    print line
-    L["B"] = "####.|#...#|#...#|####.|#...#|#...#|####."
-    L["o"] = ".....|.....|.###.|#...#|#...#|#...#|.###."
-    L["u"] = ".....|.....|#...#|#...#|#...#|#..##|.##.#"
-    L["n"] = ".....|.....|#.##.|##..#|#...#|#...#|#...#"
-    L["d"] = "....#|....#|.####|#...#|#...#|#...#|.####"
-    L["l"] = "##.|.#.|.#.|.#.|.#.|.#.|.##"
-    L["e"] = ".....|.....|.###.|#...#|#####|#....|.####"
-    L["s"] = ".....|.....|.####|#....|.###.|....#|####."
-    word = "Boundless"
+    L["R"] = "####.|#...#|#...#|####.|#.#..|#..#.|#...#"
+    L["E"] = "#####|#....|#....|####.|#....|#....|#####"
+    L["A"] = ".###.|#...#|#...#|#####|#...#|#...#|#...#"
+    L["D"] = "####.|#...#|#...#|#...#|#...#|#...#|####."
+    word = "READER"
     for (row = 0; row < 8; row++) ln[row] = ""
     for (i = 1; i <= length(word); i++) {
       ch = substr(word, i, 1); split(L[ch], rr, "|"); w = length(rr[1])
@@ -311,94 +293,66 @@ art_init() {
     }
   }')
   while IFS=' ' read -r kind row; do
+    blocks "$row"
     case "$kind" in
-      I) read -r -a INFB <<<"$row" ;;
-      W) WMK[${#WMK[@]}]=$row ;;
+      M) MARKC[${#MARKC[@]}]=$row; MARKR[${#MARKR[@]}]=$BLK ;;
+      W) WORDC[${#WORDC[@]}]=$row; WORDR[${#WORDR[@]}]=$BLK ;;
     esac
   done <<EOF2
 $out
 EOF2
+  WORDW=${#WORDC[0]}
 }
 
-HB=(" " "▀" "▄" "█")
-SINT=(); BRL=()
+SINT=()
 tables_init() {
-  local i fmt ch
   SINT=($(awk 'BEGIN{for(i=0;i<256;i++) printf "%d ", 127*sin(i*6.283185307/256)}'))
-  for (( i = 0; i < 256; i++ )); do
-    printf -v fmt '\\342\\%03o\\%03o' $(( 160 + (i >> 6) )) $(( 128 + (i & 63) ))
-    printf -v ch "$fmt"
-    BRL[i]=$ch
-  done
-}
-
-# braille bits for a column's 4 dot rows: col0 uses 1,2,4,64 and col1 uses 8,16,32,128
-BT0=(); BT1=()
-bits_init() {
-  local n
-  for (( n = 0; n < 16; n++ )); do
-    BT0[n]=$(( (n & 1 ? 1 : 0) | (n & 2 ? 2 : 0) | (n & 4 ? 4 : 0) | (n & 8 ? 64 : 0) ))
-    BT1[n]=$(( (n & 1 ? 8 : 0) | (n & 2 ? 16 : 0) | (n & 4 ? 32 : 0) | (n & 8 ? 128 : 0) ))
-  done
 }
 
 # ── layout and palette ────────────────────────────────────────────────────────
-INNER=76; MARG=""; WV=70; WB=2; NPANEL=20; NL=23; DW=40
+INNER=66; MARG=""; NPANEL=28; NL=31; DW=37
 STAGE_NAME=("Check for updates" "Download" "Verify checksum" "Install" "All set")
 ST=(pending pending pending pending pending)
 STD=("" "" "" "" "")
-C_DIM=""; C_TXT=""; C_LAV=""; C_CY=""; C_ERR=""; C_PILLBG=""; C_PILLFG=""; C_HI=""
-PB=()
+C_DIM=""; C_TXT=""; C_BODY=""; C_GOLD=""; C_GOLDB=""; C_GOLDD=""; C_RULE=""; C_ERR=""; C_SELBG=""; C_INK=""
 
 layout_init() {
   local m
   case "$TIER" in
-    full) INNER=76; WB=2; NPANEL=20 ;;
-    mid) INNER=$(( COLS - 4 )); [ "$INNER" -le 76 ] || INNER=76; WB=2; NPANEL=19 ;;
-    *) INNER=$(( COLS - 4 )); [ "$INNER" -le 60 ] || INNER=60; WB=1; NPANEL=12 ;;
+    full) INNER=$(( COLS - 4 )); [ "$INNER" -le 72 ] || INNER=72; NPANEL=28 ;;
+    mid) INNER=$(( COLS - 4 )); [ "$INNER" -le 72 ] || INNER=72; NPANEL=19 ;;
+    *) INNER=$(( COLS - 4 )); [ "$INNER" -le 48 ] || INNER=48; NPANEL=12 ;;
   esac
-  WV=$(( INNER - 6 ))
-  DW=$(( INNER - 18 - 11 ))
-  m=$(( (COLS - INNER - 2) / 2 )); [ "$m" -ge 0 ] || m=0
+  DW=$(( INNER - 29 ))
+  m=$(( (COLS - INNER) / 2 )); [ "$m" -ge 0 ] || m=0
   printf -v MARG '%*s' "$m" ''
   NL=$(( 1 + NPANEL + 2 ))
 }
 
+# Mint: bone text, dim grey, gold accent, hairline grey rules
 palette_init() {
-  rgb_seq 38 110 116 160; C_DIM=$CS
-  rgb_seq 38 223 227 255; C_TXT=$CS
-  rgb_seq 38 167 159 255; C_LAV=$CS
-  rgb_seq 38 95 210 240;  C_CY=$CS
-  rgb_seq 38 255 120 130; C_ERR=$CS
-  rgb_seq 48 36 38 78;    C_PILLBG=$CS
-  rgb_seq 38 212 217 255; C_PILLFG=$CS
-  rgb_seq 38 255 255 255; C_HI=$CS
-  grad_make $AUR $AURN 59 43 214  106 47 217  124 92 255  95 210 240  28 95 214  59 43 214
-  grad_make $WM $WMN 255 255 255  217 220 255  143 134 255  79 199 234
-  grad_make $WMH $WMN 255 255 255  255 255 255  217 220 255  160 230 250
-  grad_make $TAG $TAGN 167 159 255  95 210 240
-  grad_make $BRD $BRDN 59 43 214  124 92 255  95 210 240
-  grad_make $BRDD $BRDN 28 24 80  50 40 110  30 80 110
-}
-
-# panel glass: slightly lighter at the top, deeper at the bottom
-panel_bg_init() {
-  local i r g b
-  for (( i = 0; i < 24; i++ )); do
-    r=$(( 17 - i / 3 )); g=$(( 19 - i / 3 )); b=$(( 40 - i ))
-    if [ "$CT" != true ]; then r=13; g=15; b=30; fi
-    rgb_seq 48 "$r" "$g" "$b"; PB[i]=$CS
-  done
+  rgb_seq 38 141 138 130; C_DIM=$CS
+  rgb_seq 38 236 231 219; C_TXT=$CS
+  rgb_seq 38 183 179 169; C_BODY=$CS
+  rgb_seq 38 217 178 90;  C_GOLD=$CS
+  rgb_seq 38 243 216 145; C_GOLDB=$CS
+  rgb_seq 38 140 114 58;  C_GOLDD=$CS
+  rgb_seq 38 58 57 53;    C_RULE=$CS
+  rgb_seq 38 226 115 90;  C_ERR=$CS
+  rgb_seq 48 217 178 90;  C_SELBG=$CS
+  rgb_seq 38 11 11 12;    C_INK=$CS
+  if [ "$CT" = 16 ]; then C_SELBG="${ESC}[43m"; C_INK="${ESC}[30m"; fi
+  grad_make $GM 8 243 216 145  217 178 90  168 130 58
+  grad_make $GW 4 243 216 145  217 178 90  168 130 58
+  grad_make $GC 6 243 216 145  217 178 90  168 130 58
 }
 
 # ── frame state ───────────────────────────────────────────────────────────────
 T=0            # frame counter
 TV=0           # visual time (0 when animations are off)
 SCREEN=progress
-PCT=0          # wave fill, 0-100
-AMPD=40        # wave amplitude in 1/16 dots
-WSPD=9         # wave phase speed
-AMP_AUTO=1
+PCT=0          # progress fill, 0-100
+AMP_AUTO=1     # 1 while work of unknown length runs (the bar sweeps)
 STATUS=""
 STATUS_R=""
 FOOT1=""
@@ -423,185 +377,126 @@ lsp() { if [ "$1" -gt 0 ]; then printf -v SPC '%*s' "$1" ''; LB+="$SPC"; LWID=$(
 
 CURBG=""
 start_row() { # row
-  local row=$1 il ir
-  CURBG=${PB[row]}
-  il=$(( (row * 3 + TV / 2) % BRDN )); ir=$(( (BRDN - 1) - (row * 2 + TV / 3) % BRDN ))
-  if [ "$TV" -lt 10 ] && [ "$MODE" = anim ]; then
-    LB="${MARG}${GF[BRDD+il]}│${PB[row]}"
-  else
-    LB="${MARG}${GF[BRD+il]}│${PB[row]}"
-  fi
+  LB="${MARG}"
   LWID=0
-  ROWIR=$ir
 }
-ROWIR=0
 end_row() { # row
-  local row=$1
   lsp $(( INNER - LWID ))
-  if [ "$TV" -lt 10 ] && [ "$MODE" = anim ]; then
-    LB+="${R}${GF[BRDD+ROWIR]}│${R}${ESC}[K"
-  else
-    LB+="${R}${GF[BRD+ROWIR]}│${R}${ESC}[K"
-  fi
-  LINES_OUT[row+1]=$LB
+  LB+="${R}${ESC}[K"
+  LINES_OUT[$1+1]=$LB
 }
 
-border_row() { # row top|bottom
-  local row=$1 kind=$2 i idx lim l r
-  if [ "$kind" = top ]; then l="╭"; r="╮"; else l="╰"; r="╯"; fi
-  lim=$(( TV * 7 ))
-  LB="${MARG}"
-  for (( i = 0; i < INNER + 2; i++ )); do
-    idx=$(( (i * BRDN / (INNER + 2) + TV / 2 + PULSE * 6) % BRDN ))
-    if [ "$i" -gt "$lim" ] && [ "$MODE" = anim ]; then LB+="${GF[BRDD+idx]}"; else LB+="${GF[BRD+idx]}"; fi
-    if [ "$i" -eq 0 ]; then LB+="$l"; elif [ "$i" -eq $(( INNER + 1 )) ]; then LB+="$r"; else LB+="─"; fi
-  done
-  LB+="${R}${ESC}[K"
-  LINES_OUT[row+1]=$LB
+hair() { # n -> SPC holds n hairline characters
+  printf -v SPC '%*s' "$1" ''
+  SPC=${SPC// /─}
+}
+
+rule_row() { # row
+  hair "$INNER"
+  LINES_OUT[$1+1]="${MARG}${C_RULE}${SPC}${R}${ESC}[K"
 }
 
 # ── header art ────────────────────────────────────────────────────────────────
-render_inf() { # row
-  local row=$1 i b idx rev
-  rev=$(( (TV - 3) * 2 )); [ "$MODE" = anim ] || rev=99
-  for (( i = 0; i < INFW; i++ )); do
-    b=${INFB[row * INFW + i]}
-    if [ "$b" = 0 ] || [ "$i" -ge "$rev" ]; then LB+=" "; continue; fi
-    if [ $(( rev - i )) -le 2 ]; then LB+="${C_HI}${BRL[b]}"; continue; fi
-    idx=$(( (i * 3 + row * 4 + TV * 2) % AURN ))
-    LB+="${GF[AUR+idx]}${BRL[b]}"
-  done
-}
-
-render_wm() { # row
-  local s=${WMK[$1]} i c idx n=${#WMK[0]} rev sweep
-  rev=$(( (TV - 10) * 3 )); [ "$MODE" = anim ] || rev=99
-  sweep=$(( (TV * 2 - 60) % 140 - 20 ))
-  [ "$MODE" = anim ] || sweep=-99
-  for (( i = 0; i < n; i++ )); do
-    c=${s:i:1}
-    if [ "$c" = 0 ] || [ "$i" -ge "$rev" ]; then LB+=" "; continue; fi
-    idx=$(( i * WMN / n ))
-    if [ $(( i - sweep )) -lt 5 ] && [ $(( sweep - i )) -lt 5 ]; then LB+="${GF[WMH+idx]}${HB[c]}"; else LB+="${GF[WM+idx]}${HB[c]}"; fi
-  done
-}
-
-# ── rows ──────────────────────────────────────────────────────────────────────
-TAG1="Comics, manga and novels, "
-TAG2="one liquid glass library."
-
-row_header() { # row index within header 0-3
-  local k=$1 w
-  if [ "$TIER" = full ]; then
-    lsp 2; render_inf "$k"; LWID=$(( LWID + INFW )); lsp 2; render_wm "$k"; LWID=$(( LWID + ${#WMK[0]} ))
+art_row() { # codes blocks colour reveal
+  local w=${#1} n=$4
+  [ "$n" -le "$w" ] || n=$w
+  [ "$n" -ge 0 ] || n=0
+  if [ "$n" -ge "$w" ]; then
+    lp "${3}${2}" "$w"
   else
-    w=${#WMK[0]}; lsp $(( (INNER - w) / 2 )); render_wm "$k"; LWID=$(( LWID + w ))
+    blocks "${1:0:n}"
+    lp "${3}${BLK}" "$n"
+    lsp $(( w - n ))
   fi
 }
 
+row_mark() { # 0-7
+  local rev=$(( (TV - 3) * 2 ))
+  [ "$MODE" = anim ] || rev=99
+  lsp $(( (INNER - MARKW) / 2 ))
+  art_row "${MARKC[$1]}" "${MARKR[$1]}" "${GF[GM+$1]}" "$rev"
+}
+
+row_word() { # 0-3
+  local rev=$(( (TV - 10) * 3 ))
+  [ "$MODE" = anim ] || rev=99
+  lsp $(( (INNER - WORDW) / 2 ))
+  art_row "${WORDC[$1]}" "${WORDR[$1]}" "${GF[GW+$1]}" "$rev"
+}
+
 row_title_compact() {
-  local i word="Boundless" idx
-  lsp 2; lp "${GF[AUR+10]}∞ " 2
-  for (( i = 0; i < ${#word}; i++ )); do
-    idx=$(( i * WMN / ${#word} )); lp "${GF[WM+idx]}${ESC}[1m${word:i:1}${R}${CURBG}" 1
+  local i word="READER"
+  lsp $(( (INNER - 11) / 2 ))
+  for (( i = 0; i < 6; i++ )); do
+    lp "${GF[GC+i]}${ESC}[1m${word:i:1}${R}" 1
+    [ "$i" -ge 5 ] || lsp 1
   done
 }
 
-row_tagline() {
-  local total=51 n shown i idx pad
-  n=$(( (TV - 38) * 2 )); [ "$MODE" = anim ] || n=99
-  clamp "$n" 0 "$total"; shown=$CL
-  pad=$(( (INNER - total) / 2 )); lsp "$pad"
-  for (( i = 0; i < shown; i++ )); do
-    if [ "$i" -lt 26 ]; then
-      lp "${C_TXT}${TAG1:i:1}" 1
-    else
-      idx=$(( (i - 26) * TAGN / 25 )); lp "${GF[TAG+idx]}${TAG2:i-26:1}" 1
-    fi
-  done
+# a hairline with a spaced caps eyebrow in the middle
+row_eyebrow() {
+  local lab=" I N S T A L L E R " side rest
+  side=$(( (INNER - ${#lab}) / 2 )); rest=$(( INNER - side - ${#lab} ))
+  hair "$side"; lp "${C_RULE}${SPC}" "$side"
+  lp "${C_DIM}${lab}" "${#lab}"
+  hair "$rest"; lp "${C_RULE}${SPC}" "$rest"
 }
 
-row_pills() {
-  local n pad
-  n=$(( (TV - 50) / 3 )); [ "$MODE" = anim ] || n=3
-  clamp "$n" 0 3; n=$CL
-  pad=$(( (INNER - 28) / 2 )); lsp "$pad"
-  [ "$n" -ge 1 ] && lp "${C_PILLBG}${C_PILLFG}${ESC}[1m SYNC ${R}${CURBG}" 6 || lsp 6
-  lsp 2
-  [ "$n" -ge 2 ] && lp "${C_PILLBG}${C_PILLFG}${ESC}[1m OFFLINE ${R}${CURBG}" 9 || lsp 9
-  lsp 2
-  [ "$n" -ge 3 ] && lp "${C_PILLBG}${C_PILLFG}${ESC}[1m STREAKS ${R}${CURBG}" 9 || lsp 9
-}
-
+# ── rows ──────────────────────────────────────────────────────────────────────
 SPIN=("◐" "◓" "◑" "◒")
 row_stage() { # idx
-  local i=$1 nw dw name detail icon col namec idx
+  local i=$1 nw dw name detail icon namec
   nw=18
   dw=$DW
   name=${STAGE_NAME[i]}; detail=${STD[i]}
   [ "${#name}" -le "$nw" ] || name=${name:0:nw}
   [ "${#detail}" -le "$dw" ] || detail=${detail:0:dw}
   case "${ST[i]}" in
-    done) icon="${C_CY}✓"; namec="${C_LAV}" ;;
+    done) icon="${C_GOLD}✓"; namec="${C_BODY}" ;;
     active)
-      idx=$(( (TV * 3 + i * 5) % AURN ))
-      if [ "$MODE" = anim ]; then icon="${GF[AUR+idx]}${SPIN[(TV / 2) % 4]}"; else icon="${GF[AUR+idx]}●"; fi
+      if [ "$MODE" = anim ]; then icon="${C_GOLD}${SPIN[(TV / 2) % 4]}"; else icon="${C_GOLD}●"; fi
       namec="${C_TXT}${ESC}[1m" ;;
     error) icon="${C_ERR}✗"; namec="${C_ERR}" ;;
     *) icon="${C_DIM}○"; namec="${C_DIM}" ;;
   esac
-  lsp 3; lp "${icon}${R}${CURBG}  " 3
-  lp "${namec}${name}${R}${CURBG}" "${#name}"
+  lsp 3; lp "${icon}${R}  " 3
+  lp "${namec}${name}${R}" "${#name}"
   lsp $(( nw - ${#name} ))
   lsp 2
-  lsp $(( dw - ${#detail} ))
-  lp "${C_DIM}${detail}${R}${CURBG}" "${#detail}"
+  lp "${C_DIM}${detail}${R}" "${#detail}"
 }
 
-# the wave: filled part is a flowing sine in the brand gradient, the rest a calm track
-declare -a WM_M
-row_wave() { # band row (0 or 1); computes the columns on band row 0
-  local br=$1 nd=$(( WV * 2 )) c edge s tap rr thk y16 mid16 cx m0 m1 n0 n1 bits idx amp wt
-  if [ "$br" -eq 0 ]; then
-    wt=2; [ "$WB" -lt 2 ] || wt=3
-    mid16=$(( ((WB * 4 - wt) / 2) * 16 + 8 ))
-    edge=$(( PCT * nd / 100 )); amp=$(( AMPD * WB / 2 ))
-    for (( c = 0; c < nd; c++ )); do
-      if [ "$c" -lt "$edge" ]; then
-        s=${SINT[(c * 7 + TV * WSPD) & 255]}
-        tap=10; [ $(( edge - c )) -ge 10 ] || tap=$(( edge - c ))
-        y16=$(( mid16 + (amp * s * tap) / 1270 ))
-        rr=$(( y16 / 16 )); thk=$wt
-      else
-        rr=$(( WB * 4 / 2 - 1 )); thk=1
-      fi
-      clamp "$rr" 0 $(( WB * 4 - thk )); rr=$CL
-      WM_M[c]=$(( ((1 << thk) - 1) << rr ))
-    done
-    WEDGE=$edge
-  fi
+# the progress line: gold on a dim hairline track; a soft gold sweep while the length is unknown
+row_bar() {
+  local bw=$(( INNER - 6 )) i filled pos d out="" gold=$C_GOLD
+  [ "$PULSE" = 0 ] || gold=$C_GOLDB
   lsp 3
-  for (( cx = 0; cx < WV; cx++ )); do
-    m0=${WM_M[cx*2]}; m1=${WM_M[cx*2+1]}
-    n0=$(( (m0 >> (4 * br)) & 15 )); n1=$(( (m1 >> (4 * br)) & 15 ))
-    bits=$(( BT0[n0] | BT1[n1] ))
-    if [ $(( cx * 2 )) -lt "$WEDGE" ]; then
-      idx=$(( (cx * 2 + TV * 2) % AURN ))
-      LB+="${GF[AUR+idx]}${BRL[bits]}"
-    else
-      LB+="${C_DIM}${BRL[bits]}"
-    fi
-  done
-  LWID=$(( LWID + WV ))
+  if [ "$AMP_AUTO" = 1 ] && [ "${ST[1]}" != active ]; then
+    pos=$(( bw / 2 ))
+    [ "$MODE" != anim ] || pos=$(( (TV * 8 / 10) % (bw + 16) - 8 ))
+    for (( i = 0; i < bw; i++ )); do
+      d=$(( i - pos )); [ "$d" -ge 0 ] || d=$(( -d ))
+      if [ "$d" -lt 3 ]; then out+="${gold}━"
+      elif [ "$d" -lt 6 ]; then out+="${C_GOLDD}━"
+      else out+="${C_RULE}─"
+      fi
+    done
+  else
+    filled=$(( bw * PCT / 100 ))
+    for (( i = 0; i < bw; i++ )); do
+      if [ "$i" -lt "$filled" ]; then out+="${gold}━"; else out+="${C_RULE}─"; fi
+    done
+  fi
+  lp "${out}${R}" "$bw"
 }
-WEDGE=0
 
 row_status() {
-  local left=$STATUS right=$STATUS_R
+  local left=$STATUS right=$STATUS_R col=$C_TXT
+  [ "${ST[4]}" != done ] || col=$C_GOLD
   lsp 3
-  lp "${C_TXT}${left}${R}${CURBG}" "${#left}"
+  lp "${col}${ESC}[1m${left}${R}" "${#left}"
   lsp $(( INNER - LWID - ${#right} - 3 ))
-  lp "${C_LAV}${ESC}[1m${right}${R}${CURBG}" "${#right}"
+  lp "${C_DIM}${right}${R}" "${#right}"
 }
 
 row_msg() { # index of message line
@@ -612,20 +507,20 @@ row_msg() { # index of message line
     title) col="${C_TXT}${ESC}[1m" ;;
     big)  col="${C_TXT}${ESC}[1m" ;;
     dim)  col="${C_DIM}" ;;
-    link) col="${C_CY}${ESC}[4m" ;;
+    link) col="${C_GOLD}${ESC}[4m" ;;
     err)  col="${C_ERR}${ESC}[1m" ;;
-    grad) col="${C_LAV}" ;;
+    grad) col="${C_GOLD}" ;;
     *)    col="${C_TXT}" ;;
   esac
   [ "$kind" != live ] || w=$(( w + 2 ))
   [ "$w" -le $(( INNER - 4 )) ] || { text=${text:0:INNER-4}; w=${#text}; }
   pad=$(( (INNER - w) / 2 )); lsp "$pad"
   if [ "$kind" = live ]; then
-    lp "${C_CY}●${R}${CURBG} ${C_TXT}${text}${R}${CURBG}" "$w"
+    lp "${C_GOLD}●${R} ${C_TXT}${text}${R}" "$w"
   elif [ "$kind" = link ] && [ "$LINKS" = 1 ]; then
-    lp "${ESC}]8;;${text}${ESC}\\${col}${text}${R}${CURBG}${ESC}]8;;${ESC}\\" "$w"
+    lp "${ESC}]8;;${text}${ESC}\\${col}${text}${R}${ESC}]8;;${ESC}\\" "$w"
   else
-    lp "${col}${text}${R}${CURBG}" "$w"
+    lp "${col}${text}${R}" "$w"
   fi
 }
 
@@ -633,9 +528,9 @@ row_msg() { # index of message line
 KIND=(); BODY_START=0; BODY_END=0
 kinds_init() {
   case "$TIER" in
-    full) KIND=(top blank h0 h1 h2 h3 blank tag pills blank s0 s1 s2 s3 s4 blank w0 w1 status bottom); BODY_START=10; BODY_END=18 ;;
-    mid) KIND=(top blank h0 h1 h2 h3 blank tag blank s0 s1 s2 s3 s4 blank w0 w1 status bottom); BODY_START=9; BODY_END=17 ;;
-    *) KIND=(top title blank s0 s1 s2 s3 s4 blank w0 status bottom); BODY_START=3; BODY_END=10 ;;
+    full) KIND=(top blank m0 m1 m2 m3 m4 m5 m6 m7 blank h0 h1 h2 h3 blank eye blank s0 s1 s2 s3 s4 blank status bar blank bottom); BODY_START=18; BODY_END=25 ;;
+    mid) KIND=(top blank h0 h1 h2 h3 blank eye blank s0 s1 s2 s3 s4 blank status bar blank bottom); BODY_START=9; BODY_END=16 ;;
+    *) KIND=(top title blank s0 s1 s2 s3 s4 blank status bar bottom); BODY_START=3; BODY_END=10 ;;
   esac
 }
 
@@ -649,20 +544,19 @@ compose() {
   fi
   for (( r = 0; r < NPANEL; r++ )); do
     kind=${KIND[r]}
-    if [ "$kind" = top ] || [ "$kind" = bottom ]; then border_row "$r" "$kind"; continue; fi
+    if [ "$kind" = top ] || [ "$kind" = bottom ]; then rule_row "$r"; continue; fi
     start_row "$r"
     if [ "$SCREEN" = message ] && [ "$r" -ge "$BODY_START" ] && [ "$r" -le "$BODY_END" ]; then
       mi=$(( r - BODY_START - off ))
       if [ "$mi" -ge 0 ] && [ "$mi" -lt "$nmsg" ]; then row_msg "$mi"; fi
     else
       case "$kind" in
-        h0|h1|h2|h3) row_header "${kind#h}" ;;
+        m0|m1|m2|m3|m4|m5|m6|m7) row_mark "${kind#m}" ;;
+        h0|h1|h2|h3) row_word "${kind#h}" ;;
+        eye) row_eyebrow ;;
         title) row_title_compact ;;
-        tag) row_tagline ;;
-        pills) row_pills ;;
         s0|s1|s2|s3|s4) row_stage "${kind#s}" ;;
-        w0) row_wave 0 ;;
-        w1) row_wave 1 ;;
+        bar) row_bar ;;
         status) row_status ;;
       esac
     fi
@@ -699,29 +593,26 @@ ui_init() {
   layout_init
   kinds_init
   palette_init
-  panel_bg_init
   art_init
   tables_init
-  bits_init
   FOOT1=""; FOOT2=""
 }
 
 foot() { # line text color
   local pad
-  pad=$(( (INNER + 2 - ${#2}) / 2 )); [ "$pad" -ge 0 ] || pad=0
+  pad=$(( (INNER - ${#2}) / 2 )); [ "$pad" -ge 0 ] || pad=0
   printf -v SPC '%*s' "$pad" ''
   if [ "$1" = 1 ]; then FOOT1="${SPC}${3}${2}"; else FOOT2="${SPC}${3}${2}"; fi
 }
 
 # ── engine ────────────────────────────────────────────────────────────────────
-JOB_RC=0; MIN_T=0; SIM_DONE=1; SIM_END=0; INTRO_FRAMES=66
+JOB_RC=0; MIN_T=0; SIM_DONE=1; SIM_END=0; INTRO_FRAMES=40
 
 tick() {
   T=$(( T + 1 ))
   if [ "$MODE" = anim ]; then
     TV=$T
-    if [ "$AMP_AUTO" = 1 ]; then AMPD=$(( 38 + SINT[(TV * 3) & 255] / 16 )); fi
-  fi
+    fi
 }
 
 nap() { if [ "$MODE" = anim ]; then sleep 0.04; else sleep 0.3; fi; }
@@ -761,7 +652,7 @@ mb() { # bytes -> MBS like 18.4
 }
 
 # ── Discord ───────────────────────────────────────────────────────────────────
-D_MEM=""; D_ON=""; D_NAME="Boundless Reader"
+D_MEM=""; D_ON=""; D_NAME="Reader"
 
 discord_fetch_job() {
   trap - EXIT INT TERM HUP
@@ -777,13 +668,13 @@ discord_screen() {
   local json n i shown_m shown_o steps
   [ -n "$TMP" ] || TMP=$(mktemp -d)
   if [ "$MODE" = plain ]; then
-    say "Join the Boundless Discord: $DISCORD_URL"
+    say "Join the Reader Discord: $DISCORD_URL"
     open_url "$DISCORD_URL"
     return 0
   fi
   local keep_screen=$SCREEN keep_foot1=$FOOT1 keep_foot2=$FOOT2
   SCREEN=message
-  MSG=("title|Join the Boundless Discord" "dim|Questions, bug reports, early builds and good company." "|" "grad|Checking who is around..." "|" "link|$DISCORD_URL" "|" "dim| ")
+  MSG=("title|Join the Reader Discord" "dim|Questions, bug reports, early builds and good company." "|" "grad|Checking who is around..." "|" "link|$DISCORD_URL" "|" "dim| ")
   foot 1 "" "$C_DIM"; foot 2 "" "$C_DIM"
   D_MEM=""; D_ON=""
   if [ "$DEMO" = 1 ]; then
@@ -817,7 +708,7 @@ discord_screen() {
   MIN_T=$(( T + 30 )); SIM_DONE=1
   await
   if [ "${DISCORD_STANDALONE:-0}" = 1 ]; then
-    foot 1 "See you there" "$C_LAV"; foot 2 "" "$C_DIM"; tick; draw
+    foot 1 "See you there" "$C_BODY"; foot 2 "" "$C_DIM"; tick; draw
     return 0
   fi
   SCREEN=$keep_screen; FOOT1=$keep_foot1; FOOT2=$keep_foot2; MSG=()
@@ -864,14 +755,14 @@ menu_footer() { # sel
     lower_of "$key"
     pre=${label%%[$key$LK]*}; post=${label#"$pre"?}
     if [ "$i" -eq "$sel" ]; then
-      line+="${C_PILLBG}${C_HI}${ESC}[1m  ${pre}${ESC}[4m${label:${#pre}:1}${ESC}[24m${post}  ${R}"
+      line+="${C_SELBG}${C_INK}${ESC}[1m  ${pre}${ESC}[4m${label:${#pre}:1}${ESC}[24m${post}  ${R}"
     else
-      line+="${C_DIM}  ${pre}${C_LAV}${ESC}[4m${label:${#pre}:1}${R}${C_DIM}${post}  ${R}"
+      line+="${C_BODY}  ${pre}${C_GOLD}${ESC}[4m${label:${#pre}:1}${R}${C_BODY}${post}  ${R}"
     fi
     line+=" "
     w=$(( w + ${#label} + 5 ))
   done
-  pad=$(( (INNER + 2 - w) / 2 )); [ "$pad" -ge 0 ] || pad=0
+  pad=$(( (INNER - w) / 2 )); [ "$pad" -ge 0 ] || pad=0
   printf -v SPC '%*s' "$pad" ''
   FOOT1="${SPC}${line}"
 }
@@ -935,7 +826,7 @@ show_unsupported() {
   fi
   screen_in
   if [ "$HAVE_TTY" = 1 ]; then
-    foot 1 "Press D to join the Discord, or any other key to close" "$C_LAV"
+    foot 1 "Press D to join the Discord, or any other key to close" "$C_BODY"
     foot 2 "" "$C_DIM"
     any_key
     case "$KEY" in d|D) discord_screen ;; esac
@@ -958,10 +849,10 @@ fatal() { # message
   STATUS=$msg; STATUS_R=""
   SCREEN=message
   MSG=("err|Installation stopped" "|" "text|$msg" "|" "dim|Nothing was left half installed." "|" "dim|Need a hand? Join the Discord:" "link|$DISCORD_URL")
-  AMP_AUTO=0; AMPD=0
+  AMP_AUTO=0
   tick; draw
   if [ "$HAVE_TTY" = 1 ]; then
-    foot 1 "Press D to join the Discord, or any other key to close" "$C_LAV"
+    foot 1 "Press D to join the Discord, or any other key to close" "$C_BODY"
     any_key
     case "$KEY" in d|D) discord_screen ;; esac
   fi
@@ -1020,7 +911,7 @@ inst_hook_real() {
 
 inst_hook_demo() {
   local dt=$(( T - INST_T0 ))
-  if [ "$dt" -lt 10 ]; then STD[3]="Quitting Boundless"
+  if [ "$dt" -lt 10 ]; then STD[3]="Quitting Reader"
   elif [ "$dt" -lt 20 ]; then STD[3]="Opening disk image"
   elif [ "$dt" -lt 38 ]; then STD[3]="Copying the app"
   else STD[3]="Swapping in place"
@@ -1048,7 +939,7 @@ install_job() {
   trap - EXIT INT TERM HUP
   local stage="$TMP/inst.stage" staged="$INSTALL_DIR/.Boundless.app.new" _
   if [ "$INSTALL_DIR" = /Applications ] && pgrep -xq Boundless 2>/dev/null; then
-    echo "Quitting Boundless" >"$stage"
+    echo "Quitting Reader" >"$stage"
     osascript -e 'tell application "Boundless" to quit' >/dev/null 2>&1 || true
     for _ in $(seq 1 25); do pgrep -xq Boundless || break; sleep 0.2; done
     pkill -x Boundless 2>/dev/null || true
@@ -1118,11 +1009,11 @@ stage_check() {
   if [ -d "$APP" ] || [ "$DEMO" = 1 ]; then
     if [ -n "$INSTALLED_VER" ] && [ "$INSTALLED_VER" != "$LATEST" ]; then IS_UPDATE=1; fi
   fi
-  if [ "$IS_UPDATE" = 1 ]; then st_set 0 done "$INSTALLED_VER to $LATEST"; else st_set 0 done "Boundless $LATEST"; fi
+  if [ "$IS_UPDATE" = 1 ]; then st_set 0 done "$INSTALLED_VER to $LATEST"; else st_set 0 done "Reader $LATEST"; fi
 }
 
 stage_download() {
-  st_set 1 active "starting"; STATUS="Downloading Boundless $LATEST"; STATUS_R="0%"
+  st_set 1 active "starting"; STATUS="Downloading Reader $LATEST"; STATUS_R="0%"
   PCT=0; SPEED=0; ETA="--:--"; AMP_AUTO=1
   if [ "$DEMO" = 1 ]; then
     DL_T0=$T; sim_start 99999
@@ -1162,7 +1053,7 @@ stage_verify() {
 }
 
 stage_install() {
-  st_set 3 active "starting"; STATUS="Installing Boundless $LATEST"; STATUS_R=""
+  st_set 3 active "starting"; STATUS="Installing Reader $LATEST"; STATUS_R=""
   PCT=100; AMP_AUTO=1
   stage_pause 12
   if [ "$DEMO" = 1 ]; then
@@ -1175,8 +1066,8 @@ stage_install() {
       0) ;;
       11) fatal "Could not open the disk image." ;;
       12) fatal "The disk image does not contain Boundless.app." ;;
-      13) fatal "Could not copy Boundless to $INSTALL_DIR." ;;
-      *) fatal "Could not move Boundless into place in $INSTALL_DIR." ;;
+      13) fatal "Could not copy Reader to $INSTALL_DIR." ;;
+      *) fatal "Could not move Reader into place in $INSTALL_DIR." ;;
     esac
   fi
   short_dir; st_set 3 done "$SHORT"
@@ -1187,21 +1078,17 @@ finale() {
   local i
   st_set 4 done "Ready to read"
   if [ "$DEMO" = 1 ]; then STATUS="Demo complete, nothing was installed"
-  elif [ "$IS_UPDATE" = 1 ]; then STATUS="Updated to Boundless $LATEST"
-  else STATUS="Boundless $LATEST is installed"
+  elif [ "$IS_UPDATE" = 1 ]; then STATUS="Updated to Reader $LATEST"
+  else STATUS="Reader $LATEST is installed"
   fi
   STATUS_R=""; PCT=100; AMP_AUTO=0
   if [ "$MODE" = plain ]; then return 0; fi
-  if [ "$MODE" != anim ]; then AMPD=0; tick; draw; return 0; fi
-  for (( i = 0; i < 40; i++ )); do
-    if [ "$i" -lt 12 ]; then AMPD=$(( 38 + i * 2 )); WSPD=$(( 9 + i * 2 ))
-    elif [ "$i" -lt 30 ]; then AMPD=$(( 62 - (i - 12) * 3 )); WSPD=$(( 33 - (i - 12) )); PULSE=1
-    else AMPD=0; WSPD=9; PULSE=0
-    fi
-    [ "$AMPD" -ge 0 ] || AMPD=0
+  if [ "$MODE" != anim ]; then tick; draw; return 0; fi
+  for (( i = 0; i < 24; i++ )); do
+    if [ "$i" -ge 4 ] && [ "$i" -lt 14 ]; then PULSE=1; else PULSE=0; fi
     tick; draw; nap
   done
-  PULSE=0; WSPD=9; AMPD=0
+  PULSE=0
 }
 
 reset_stages() {
@@ -1214,7 +1101,7 @@ post_menu() { # reinstall allowed?
   [ "$INSTALL_DIR" = /Applications ] && [ "$DEMO" != 1 ] && can_launch=1
   while :; do
     MENU=()
-    if [ "$can_launch" = 1 ]; then MENU[${#MENU[@]}]="L|Launch Boundless"; fi
+    if [ "$can_launch" = 1 ]; then MENU[${#MENU[@]}]="L|Launch Reader"; fi
     if [ "$can_reinstall" = 1 ]; then MENU[${#MENU[@]}]="R|Reinstall"; fi
     MENU[${#MENU[@]}]="D|Join the Discord"
     MENU[${#MENU[@]}]="N|What's new"
@@ -1229,7 +1116,7 @@ post_menu() { # reinstall allowed?
     esac
   done
   CHOICE=""
-  foot 1 "Open Boundless anytime from Launchpad or Spotlight" "$C_LAV"
+  foot 1 "Open Reader anytime from Launchpad or Spotlight" "$C_BODY"
   foot 2 "Join the Discord: $DISCORD_URL" "$C_DIM"
   tick; draw
 }
@@ -1241,10 +1128,10 @@ run_mac() {
   if [ "$DEMO" != 1 ]; then
     osv=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1 || echo 0)
     case "$osv" in ''|*[!0-9]*) osv=0 ;; esac
-    if [ "$osv" -lt 12 ]; then echo "Boundless requires macOS 12 or later." >&2; exit 1; fi
+    if [ "$osv" -lt 12 ]; then echo "Reader requires macOS 12 or later." >&2; exit 1; fi
     mkdir -p "$INSTALL_DIR" 2>/dev/null || true
     if [ ! -w "$INSTALL_DIR" ]; then
-      echo "Boundless needs administrator access to install in $INSTALL_DIR."
+      echo "Reader needs administrator access to install in $INSTALL_DIR."
       sudo -v || exit 1
       SUDO="sudo -n"
     fi
@@ -1256,22 +1143,22 @@ run_mac() {
     # already current: offer to launch or reinstall
     for i in 1 2 3; do st_set "$i" done "Already up to date"; done
     st_set 4 done "Ready to read"
-    STATUS="Boundless $LATEST is already installed"; STATUS_R=""; AMP_AUTO=0; AMPD=0; PCT=100
-    if [ "$MODE" = plain ]; then say "Boundless $LATEST is already installed. Nothing to do."; return 0; fi
+    STATUS="Reader $LATEST is already installed"; STATUS_R=""; AMP_AUTO=0; PCT=100
+    if [ "$MODE" = plain ]; then say "Reader $LATEST is already installed. Nothing to do."; return 0; fi
     tick; draw
     post_menu 1
-    if [ "$CHOICE" = R ]; then reset_stages; st_set 0 done "Boundless $LATEST"; AMP_AUTO=1; else ui_end; return 0; fi
+    if [ "$CHOICE" = R ]; then reset_stages; st_set 0 done "Reader $LATEST"; AMP_AUTO=1; else ui_end; return 0; fi
   fi
   stage_download
   stage_verify
   stage_install
   finale
   if [ "$MODE" = plain ]; then
-    if [ "$DEMO" = 1 ]; then say "Demo complete. Nothing was installed."; else say "Done. Boundless $LATEST is installed in $INSTALL_DIR."; fi
+    if [ "$DEMO" = 1 ]; then say "Demo complete. Nothing was installed."; else say "Done. Reader $LATEST is installed in $INSTALL_DIR."; fi
     say "Join the Discord: $DISCORD_URL"
     return 0
   fi
-  if [ "$HAVE_TTY" = 1 ]; then post_menu 0; else foot 1 "Open Boundless anytime from Launchpad or Spotlight" "$C_LAV"; foot 2 "Join the Discord: $DISCORD_URL" "$C_DIM"; tick; draw; fi
+  if [ "$HAVE_TTY" = 1 ]; then post_menu 0; else foot 1 "Open Reader anytime from Launchpad or Spotlight" "$C_BODY"; foot 2 "Join the Discord: $DISCORD_URL" "$C_DIM"; tick; draw; fi
   ui_end
 }
 
