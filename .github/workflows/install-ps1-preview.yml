@@ -1,0 +1,30 @@
+name: install.ps1 preview
+on:
+  push:
+    branches: [install-ps1-mint]
+jobs:
+  demo:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1, demo
+        shell: powershell
+        run: |
+          $env:BOUNDLESS_DEMO='1'; $env:BOUNDLESS_NO_ANIM='1'
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
+      - name: Windows PowerShell 5.1, demo, plain
+        shell: powershell
+        run: |
+          $env:BOUNDLESS_DEMO='1'; $env:BOUNDLESS_PLAIN='1'
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
+      - name: PowerShell 7, demo
+        shell: pwsh
+        run: |
+          $env:BOUNDLESS_DEMO='1'; $env:BOUNDLESS_NO_ANIM='1'
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
+      - name: Windows PowerShell 5.1, demo failure screen
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $env:BOUNDLESS_DEMO='1'; $env:BOUNDLESS_DEMO_FAIL='1'; $env:BOUNDLESS_NO_ANIM='1'
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
