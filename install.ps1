@@ -373,7 +373,7 @@
     if ($detail -or $state -eq 'active' -or $state -eq 'error') { $S.Detail[$i] = $detail }
     Log ("stage {0} {1} {2}: {3}" -f $i, $StageName[$i], $state, $detail)
     if ($S.Mode -eq 'plain') {
-      if ($state -eq 'active') { Say ('[{0}/6] {1}...' -f ($i + 1), $StageName[$i]) }
+      if ($state -eq 'active') { Say ('[{0}/{1}] {2}...' -f ($i + 1), ($StageName.Count - 1), $StageName[$i]) }
       elseif ($state -eq 'done' -and $detail) { Say ('      ' + $detail) }
     }
   }
