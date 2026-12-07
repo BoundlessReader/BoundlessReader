@@ -8,6 +8,19 @@
     <description>Boundless release history.</description>
     <language>en</language>
     <item>
+      <title>Version 4.0.2</title>
+      <sparkle:version>191</sparkle:version>
+      <sparkle:shortVersionString>4.0.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <pubDate>Mon, 07 Dec 2026 10:35:26 +0000</pubDate>
+      <enclosure
+        url="https://github.com/BoundlessReader/BoundlessReader/releases/download/v4.0.2/boundless-v4.0.2-macos-apple-silicon.dmg"
+        sparkle:edSignature="Z3nwYJ5Swoq6yxG32Aa4V9tDpvmVEv407L6U12L+FyIZVeIUZNGbSe4BIg2ib6V6wrCPuaQoqgtrvScGq6uSBQ=="
+        length="126387624"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 4.0.1</title>
       <sparkle:version>190</sparkle:version>
       <sparkle:shortVersionString>4.0.1</sparkle:shortVersionString>
