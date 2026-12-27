@@ -2,7 +2,7 @@ name: Windows installer
 
 # Builds the Windows MSI and the small web setup for a published release and attaches them to it, with their lines added to
 # SHA256SUMS.txt (the app's updater and the web setup refuse a file without one). Manual only: Actions, Windows installer, Run workflow.
-# The source is private and is read with READER_SOURCE_TOKEN, a read only token for that one repository. It is never printed.
+# The source is private and is read with READER_SOURCE_KEY, a read only deploy key of that one repository. It is never printed.
 on:
   workflow_dispatch:
     inputs:
@@ -30,7 +30,7 @@ jobs:
         with:
           repository: realwuji/boundless-app
           ref: ${{ inputs.ref || inputs.tag }}
-          token: ${{ secrets.READER_SOURCE_TOKEN }}
+          ssh-key: ${{ secrets.READER_SOURCE_KEY }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
