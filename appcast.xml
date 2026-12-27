@@ -9,15 +9,15 @@
     <language>en</language>
     <item>
       <title>Version 4.1.0</title>
-      <sparkle:version>195</sparkle:version>
+      <sparkle:version>196</sparkle:version>
       <sparkle:shortVersionString>4.1.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <pubDate>Sun, 27 Dec 2026 10:32:47 +0000</pubDate>
+      <pubDate>Sun, 27 Dec 2026 12:10:13 +0000</pubDate>
       <enclosure
         url="https://github.com/BoundlessReader/BoundlessReader/releases/download/v4.1.0/boundless-v4.1.0-macos-apple-silicon.dmg"
-        sparkle:edSignature="lFtn2Bt1hQNtt+CDt0vQ4Ro6rxRJKRHbeOe0OZbxbCj5gVpwIOCIIynKYNPZPOhNdV8YbxpHkKFZVpd1jNU/CA=="
-        length="124334750"
+        sparkle:edSignature="XWySMTircj8fsWUnTOohrym6x3SyUKTkrR9BfsT22JTHPVLOp8kRKQ88ZLJ7WYs4IFb+80Fi+JdJ8zbGB9qWAQ=="
+        length="124476569"
         type="application/octet-stream"/>
     </item>
     <item>
